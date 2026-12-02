@@ -1,0 +1,6 @@
+{
+  "name": "AI Health & Tele-Rehabilitation Engine",
+  "description": "Configurable AI health information, tele-rehabilitation, multi-modal analysis, and clinical safety triage engine with versioned developer controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
