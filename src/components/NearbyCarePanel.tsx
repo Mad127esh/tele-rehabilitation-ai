@@ -28,6 +28,7 @@ export function NearbyCarePanel({
   const [manualAddress, setManualAddress] = useState('');
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [geoStatus, setGeoStatus] = useState<string | null>(null);
+  const [showLocationHelp, setShowLocationHelp] = useState(false);
   const [budget, setBudget] = useState<BudgetPreference>('ANY');
   const [specialty, setSpecialty] = useState(
     defaultSpecialty || 'Orthopedics & Rehabilitation',
@@ -102,34 +103,55 @@ export function NearbyCarePanel({
     setErrorMsg(null);
     setSearchUnavailableNotice(false);
     setLocationMode('GEOLOCATION');
+    setShowLocationHelp(false);
+    setCoords(null);
 
     if (!navigator.geolocation) {
-      setGeoStatus(null);
-      setErrorMsg(
-        'Browser location is not supported on this device. Please enter your city or PIN code.',
+      setGeoStatus(
+        'Location is not supported by this browser. Please use manual location entry.',
       );
-      setLocationMode('MANUAL');
+      setShowLocationHelp(true);
       return;
     }
 
-    setGeoStatus('Requesting your permission to read current location...');
+    setGeoStatus('Requesting permission to access your current location...');
+
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCoords({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
         });
-        setGeoStatus('Current location captured securely.');
+        setGeoStatus('Current location captured successfully.');
+        setShowLocationHelp(false);
       },
-      () => {
-        setGeoStatus(null);
+      (error) => {
         setCoords(null);
-        setLocationMode('MANUAL');
-        setErrorMsg(
-          'Location permission was declined or unavailable. Please enter your city, PIN code, or area manually.',
-        );
+        setShowLocationHelp(true);
+
+        if (error.code === 1) {
+          setGeoStatus(
+            'Location permission is blocked. Please allow location access in your browser settings.',
+          );
+        } else if (error.code === 2) {
+          setGeoStatus(
+            'Your device could not determine your location. Check that Location Services are enabled.',
+          );
+        } else if (error.code === 3) {
+          setGeoStatus(
+            'Location request timed out. Check your location settings and try again.',
+          );
+        } else {
+          setGeoStatus(
+            'Unable to access your location. Check your browser and device location settings.',
+          );
+        }
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+      {
+        enableHighAccuracy: false,
+        timeout: 15000,
+        maximumAge: 60000,
+      },
     );
   };
 
@@ -310,6 +332,8 @@ export function NearbyCarePanel({
               onClick={() => {
                 setLocationMode('MANUAL');
                 setErrorMsg(null);
+                setShowLocationHelp(false);
+                setGeoStatus(null);
                 setSearchUnavailableNotice(false);
               }}
               className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl border px-4 py-2.5 text-base font-semibold transition-colors whitespace-nowrap ${
@@ -325,6 +349,44 @@ export function NearbyCarePanel({
 
           {locationMode === 'GEOLOCATION' && geoStatus && (
             <p className="mt-2.5 text-sm font-medium text-blue-800">{geoStatus}</p>
+          )}
+
+          {locationMode === 'GEOLOCATION' && showLocationHelp && (
+            <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+              <p className="font-semibold text-amber-950">
+                How to enable location access
+              </p>
+
+              <p className="mt-2 text-sm leading-relaxed text-amber-900">
+                {geoStatus}
+              </p>
+
+              <div className="mt-3 space-y-2 text-sm text-slate-800">
+                <p>
+                  <strong>Chrome browser:</strong> Click the site settings icon beside
+                  the website address, open Site settings, find Location, and select Allow.
+                </p>
+
+                <p>
+                  <strong>Windows:</strong> Open Settings → Privacy &amp; security →
+                  Location, then enable Location services.
+                </p>
+
+                <p>
+                  <strong>Android:</strong> Enable your phone's Location setting and
+                  allow location permission for Chrome.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleUseCurrentLocation}
+                className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+              >
+                <Navigation className="h-4 w-4" aria-hidden="true" />
+                Try Again
+              </button>
+            </div>
           )}
 
           {locationMode === 'MANUAL' && (
@@ -546,9 +608,15 @@ export function NearbyCarePanel({
                         </a>
                       )}
 
-                      {facility.mapsInfo?.directionsUrl && (
+                      {facility.coordinates && (
                         <a
-                          href={facility.mapsInfo.directionsUrl}
+                          href={`https://www.google.com/maps/dir/?api=1&destination=${facility.coordinates.latitude},${facility.coordinates.longitude}${
+                            locationMode === 'GEOLOCATION' && coords
+                              ? `&origin=${coords.latitude},${coords.longitude}`
+                              : locationMode === 'MANUAL' && manualAddress.trim()
+                                ? `&origin=${encodeURIComponent(manualAddress.trim())}`
+                                : ''
+                          }`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
